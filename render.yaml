@@ -1,0 +1,21 @@
+services:
+  - type: cron
+    name: temperaturas-16hs
+    runtime: python
+    schedule: "0 19 * * *"  # 16:00 Argentina (UTC-3)
+    buildCommand: "pip install -r requirements.txt"
+    startCommand: "python src/temperaturas.py"
+
+  - type: cron
+    name: temperaturas-18hs
+    runtime: python
+    schedule: "0 21 * * *"  # 18:00 Argentina
+    buildCommand: "pip install -r requirements.txt"
+    startCommand: "python src/temperaturas.py"
+
+  - type: cron
+    name: temperaturas-20hs
+    runtime: python
+    schedule: "0 23 * * *"  # 20:00 Argentina
+    buildCommand: "pip install -r requirements.txt"
+    startCommand: "python src/temperaturas.py"
