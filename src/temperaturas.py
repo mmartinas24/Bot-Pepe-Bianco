@@ -1,11 +1,14 @@
 import requests
 from bs4 import BeautifulSoup
 from datetime import datetime
-import time
 import os
 import json
 import gspread
 from google.oauth2.service_account import Credentials
+import urllib3
+
+# desactiva warning SSL (necesario para esta web)
+urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 
 URL_METEO = "https://meteo.fcaglp.unlp.edu.ar/davis/campo/campo.htm"
 GOOGLE_SHEET_URL = "PEGÁ_ACÁ_TU_URL_DE_GOOGLE_SHEETS"
@@ -25,29 +28,30 @@ client = gspread.authorize(creds)
 sheet = client.open_by_url(GOOGLE_SHEET_URL).sheet1
 
 # -------------------------------
-# OBTENER TEMPERATURAS
+# OBTENER TEMPERATURAS (FIX REAL)
 # -------------------------------
 def obtener_temperaturas():
     try:
-        response = requests.get(URL_METEO, timeout=15)
-        response.raise_for_status()
-
+        response = requests.get(URL_METEO, timeout=15, verify=False)
         soup = BeautifulSoup(response.text, "html.parser")
-        texto = soup.get_text(separator="\n")
 
-        temp_min = None
-        temp_max = None
+        filas = soup.find_all("tr")
 
-        for linea in texto.split("\n"):
-            linea = linea.strip()
+        for fila in filas:
+            celdas = fila.find_all("td")
 
-            if "Mínima diaria" in linea:
-                temp_min = linea.split(":")[-1].strip()
+            # buscamos la fila EXACTA: Diaria | min | max
+            if len(celdas) == 3:
+                etiqueta = celdas[0].get_text(strip=True)
 
-            if "Máxima diaria" in linea:
-                temp_max = linea.split(":")[-1].strip()
+                if etiqueta == "Diaria":
+                    temp_min = celdas[1].get_text(strip=True)
+                    temp_max = celdas[2].get_text(strip=True)
 
-        return temp_min, temp_max
+                    print(f"DEBUG: {temp_min} / {temp_max}")
+                    return temp_min, temp_max
+
+        return None, None
 
     except Exception as e:
         print(f"Error obteniendo temperaturas: {e}")
@@ -80,24 +84,8 @@ def guardar_datos(temp_min, temp_max):
     print("Datos guardados correctamente.")
 
 # -------------------------------
-# REINTENTOS
-# -------------------------------
-def ejecutar_con_reintentos():
-    intentos = 1
-
-    for i in range(intentos):
-        print(f"Intento {i+1}...")
-        temp_min, temp_max = obtener_temperaturas()
-
-        if temp_min and temp_max:
-            guardar_datos(temp_min, temp_max)
-            return
-
-    guardar_datos(None, None)
-    print("No se pudo obtener la información. Se guardó ERROR.")
-
-# -------------------------------
-# MAIN
+# MAIN (sin reintentos, lo hace Render)
 # -------------------------------
 if __name__ == "__main__":
-    ejecutar_con_reintentos()
+    temp_min, temp_max = obtener_temperaturas()
+    guardar_datos(temp_min, temp_max)
